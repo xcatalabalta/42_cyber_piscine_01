@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+import argparse
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(
+        prog="ft_otp",
+        description="TOTP generator (RFC 6238 / HOTP RFC 4226)",
+        epilog="This program is part of the 42 Cybersecurity piscine")
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("-g", dest="g", metavar="HEX_KEY_FILE",
+                       help="save a hex key (>= 64 chars) encrypted in ft_otp.key")
+    group.add_argument("-k", dest="k", metavar="KEY_FILE",
+                       help="print a 6-digit one-time password from ft_otp.key")
+    return parser.parse_args()
+
+
+def main():
+    args = parse_args()
+    if args.g is not None:
+        print("Saving key...")       # validate + encrypt + write ft_otp.key
+    else:
+        print("Generating OTP...")   # decrypt + TOTP
+
+
+if __name__ == "__main__":
+    main()
