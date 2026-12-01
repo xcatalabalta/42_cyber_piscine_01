@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 import argparse
+import base64
 import getpass
 import hashlib
 import os
 import re
 import secrets
 import sys
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
 
 KEY_FILE = "ft_otp.key"
 SALT_SIZE = 16
@@ -88,7 +89,7 @@ def derive_key(passphrase: bytes, salt: bytes) -> bytes:
         The derived key as bytes.
     """
     raw_key = hashlib.pbkdf2_hmac('sha256', passphrase, salt, KDF_ITERATIONS, dklen=32)
-    return raw_key
+    return base64.urlsafe_b64encode(raw_key)
 
 
 def save_encrypted_key(secret_key: bytes, path: str = KEY_FILE):
@@ -103,7 +104,30 @@ def save_encrypted_key(secret_key: bytes, path: str = KEY_FILE):
     """
     salt = secrets.token_bytes(SALT_SIZE)
     passphrase = ask_passphrase(True)
+    token = Fernet(derive_key(passphrase, salt)).encrypt(secret_key)
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with open(fd, 'wb') as file:
+            file.write(salt + token)
+        os.chmod(path, 0o600)
+    except (PermissionError, OSError):
+        die(f"error: could not write to {path}.")
 
+
+def load_encrypted_key(path: str) -> bytes:
+    """Read  salt ‖ token  from path and return the decrypted secret."""
+    try:
+        with open(path, "rb") as file:
+            data = file.read()
+    except OSError as e:
+        die(f"cannot read {path}: {e.strerror}")
+    if len(data) <= SALT_SIZE:
+        die(f"{path} is not a valid key file.")
+    salt, token = data[:SALT_SIZE], data[SALT_SIZE:]
+    try:
+        return Fernet(derive_key(ask_passphrase(False), salt)).decrypt(token)
+    except InvalidToken:
+        die("wrong passphrase or corrupted key file.")
 
 def parse_args():
     """
@@ -126,11 +150,13 @@ def parse_args():
 def main():
     args = parse_args()
     if args.g is not None:
-        # print("Saving key...")
+        print("Saving key...")
         secret_key = read_and_validate_hex_key(args.g)
         save_encrypted_key(secret_key)
+        print(f"Key was successfully saved in {KEY_FILE}.")
     else:
         print("Generating OTP...")   # decrypt + TOTP
+        secret = load_encrypted_key(args.k)
 
 
 if __name__ == "__main__":
