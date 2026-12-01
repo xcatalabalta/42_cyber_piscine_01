@@ -27,3 +27,6 @@ test_and_trash
 # Virtual environment — rebuilt from requirements.txt
 .venv/
 venv/
+
+# keys
+*.key
