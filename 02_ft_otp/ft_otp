@@ -1,8 +1,45 @@
 #!/usr/bin/env python3
 import argparse
+import os
+
+def read_and_validate_hex_key(source: str) -> bytes:
+    """
+    Check a path or a direct hex string and return the bytes if valid.
+    Arguments:
+        source: A path to a file containing a hex key or a direct hex string.
+    Returns:
+        The bytes representation of the hex key if valid.
+    """
+    msg = "error: key must be 64 hexadecimal characters."
+    if os.path.isfile(source):
+        try:
+            with open(source, 'rb') as file:
+                raw_key = file.read(4096)
+                content = raw_key.decode('utf-8').strip()
+        except (UnicodeDecodeError, PermissionError, OSError):
+            print(msg)
+            exit(1)
+    elif os.path.exists(source):
+        print(msg)
+        exit(1)
+    else:
+        content = source.strip()
+    if(
+        len(content) < 64
+        or len(content) % 2 != 0
+        or not all(c in '0123456789abcdefABCDEF' for c in content)
+    ):
+        print(msg)
+        exit(1)
+    return bytes.fromhex(content)     
 
 
 def parse_args():
+    """
+    Parse command-line arguments.
+    Returns:
+        The parsed arguments.
+    """
     parser = argparse.ArgumentParser(
         prog="ft_otp",
         description="TOTP generator (RFC 6238 / HOTP RFC 4226)",
@@ -18,7 +55,9 @@ def parse_args():
 def main():
     args = parse_args()
     if args.g is not None:
-        print("Saving key...")       # validate + encrypt + write ft_otp.key
+        print("Saving key...")
+        secret_key = read_and_validate_hex_key(args.g)
+        print(secret_key)
     else:
         print("Generating OTP...")   # decrypt + TOTP
 
