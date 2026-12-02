@@ -7,12 +7,17 @@ import os
 import re
 import secrets
 import sys
+import time
 from cryptography.fernet import Fernet, InvalidToken
 
 KEY_FILE = "ft_otp.key"
 MAX_KEY_FILE = 4096
-SALT_SIZE = 16
-KDF_ITERATIONS = 600_000
+SALT_SIZE = 16              # bytes, random per -g
+KDF_ITERATIONS = 600_000    # PBKDF2-HMAC-SHA256 work factor
+SHA1_BLOCK = 64             # SHA-1 block size in bytes (RFC 2104 "B")
+TIME_STEP = 30              # seconds per TOTP step (RFC 6238 "X")
+DIGITS = 6                  # length of the one-time password
+DEBUG = False               # Optional debug output, set to False in production
 
 
 def die(msg: str):
@@ -139,6 +144,64 @@ def load_encrypted_key(path: str) -> bytes:
         die("wrong passphrase or corrupted key file.")
 
 
+def hmac_sha1(key: bytes, msg: bytes) -> bytes:
+    """
+    Compute HMAC-SHA1 of a message with a given key.
+    HMAC(K, m) = SHA1( (K' xor opad) || SHA1( (K' xor ipad) || m ) )
+    Arguments:
+        key: The secret key for HMAC.
+        msg: The message to hash.
+    Returns:
+        The HMAC-SHA1 digest as bytes.
+    """
+    if len(key) > SHA1_BLOCK:
+        key = hashlib.sha1(key).digest()
+    key = key.ljust(SHA1_BLOCK, b'\x00')
+    opad = bytes((b ^ 0x5c) for b in key)
+    ipad = bytes((b ^ 0x36) for b in key)
+    inner = hashlib.sha1(ipad + msg).digest()
+    return hashlib.sha1(opad + inner).digest()
+
+
+def hotp(key: bytes, counter: int, digits: int = DIGITS) -> str:
+    """
+    Generate an HOTP (HMAC-based One-Time Password) value.
+    HOTP from RFC 4226 section 5.3.
+    1. HMAC-SHA1 of the counter as 8 bytes, big-endian.
+    2. Dynamic truncation: the low 4 bits of the last byte give an offset;
+       read 4 bytes there and clear the top bit (31-bit positive integer).
+    3. Keep the last `digits` decimal digits, left-padded with zeros.
+    Arguments:
+        key: The secret key for HMAC.
+        counter: The counter value (moving factor).
+        digits: The number of digits in the OTP.
+    Returns:
+        The HOTP value as a string of digits.
+    """
+    mac = hmac_sha1(key, counter.to_bytes(8, "big"))
+    offset = mac[-1] & 0x0F
+    code = int.from_bytes(mac[offset:offset + 4], "big") & 0x7FFFFFFF
+    return str(code % (10 ** digits)).zfill(digits)
+
+
+def totp(key: bytes, now=None) -> str:
+    """
+    Generate a TOTP (Time-based One-Time Password) value.
+    TOTP from RFC 6238 section 4.
+    1. Compute the current time step (Unix time / TIME_STEP).
+    2. Use HOTP with the time step as the counter.
+    Arguments:
+        key: The secret key for HMAC.
+        now: Optional current time in seconds since epoch;
+            if None, use time.time().
+    Returns:
+        The TOTP value as a string of digits.
+    """
+    if now is None:
+        now = time.time()
+    return hotp(key, int(now) // TIME_STEP)
+
+
 def parse_args():
     """
     Parse command-line arguments.
@@ -165,9 +228,14 @@ def main():
         secret_key = read_and_validate_hex_key(args.g)
         save_encrypted_key(secret_key)
         print(f"Key was successfully saved in {KEY_FILE}.")
+        if DEBUG:
+            print("DEBUG secret key:")
+            print(f"Literal: {secret_key}")
+            print(f"Hexadecimal: {secret_key.hex()}")
+            print(f"Base32: {base64.b32encode(secret_key)}")
     else:
-        print("Generating OTP...")   # decrypt + TOTP
         secret = load_encrypted_key(args.k)
+        print(totp(secret))
 
 
 if __name__ == "__main__":
