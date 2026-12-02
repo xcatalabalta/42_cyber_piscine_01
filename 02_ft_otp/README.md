@@ -130,6 +130,18 @@ Run the comparison within one 30-second window. If the codes differ, try again: 
 ```bash
 python3 -c "import base64,sys; print(base64.b32encode(bytes.fromhex(sys.argv[1])).decode().rstrip('='))" "$(cat key.hex)"
 ```
+Revert from file:
+Where clave.hex is the name of the file
+```bash
+xxd -r -p clave.hex | base32 -w 0 | tr -d '='
+```
+Revert from direct string:
+(the long serie of characters is an example value entered as argument)
+```bash
+echo 594f55522054455854204f46204154204c454153542033322043484152414354455253 | xxd -r -p | base32 -w 0 | tr -d '=' 
+```
+
+Runing the program with option -g and debug set to True provides the required string to validate it.
 
 Enter the result as a time-based key (SHA-1, 6 digits, 30 seconds). Only paste **test keys** into websites.
 
@@ -173,3 +185,4 @@ It deactivates and deletes `venv/`, and removes `FT_OTP_PASS` from your terminal
 - [RFC 2104: HMAC](https://datatracker.ietf.org/doc/html/rfc2104)
 - [cryptography: Fernet](https://cryptography.io/en/latest/fernet/)
 - [oathtool manual](https://www.mankier.com/1/oathtool)
+- [TOTP tester (authgear)](https://www.authgear.com/tools/totp-authenticator/)
