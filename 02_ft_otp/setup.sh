@@ -20,9 +20,6 @@ pip install -r requirements.txt
 echo "To save time:"
 echo "FT_OTP_PASS="YOUR_PASSPHRASE HERE";export FT_OTP_PASS"
 echo "If not set, you will be prompted for a passphrase when saving or loading the key."
-echo "To generate a hex key:"
-echo "
-echo -n "YOUR TEXT HERE OF AT LEAST 32 CHARACTERS" > clave.txt;xxd -p clave.txt | tr -d '\n' > clave.hex"
 cat << EOF
 To generate a hex key:
     printf '%s' "YOUR TEXT OF AT LEAST 32 CHARACTERS" | xxd -p | tr -d '\n' > clave.hex
