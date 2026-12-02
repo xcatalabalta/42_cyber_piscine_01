@@ -18,7 +18,7 @@ KDF_ITERATIONS = 600_000    # PBKDF2-HMAC-SHA256 work factor
 SHA1_BLOCK = 64             # SHA-1 block size in bytes (RFC 2104 "B")
 TIME_STEP = 30              # seconds per TOTP step (RFC 6238 "X")
 DIGITS = 6                  # length of the one-time password
-DEBUG = False               # Optional debug output, set to False in production
+DEBUG = True               # Optional debug output, set to False in production
 
 
 def die(msg: str):
@@ -231,12 +231,13 @@ def main():
         print(f"Key was successfully saved in {KEY_FILE}.")
         if DEBUG:
             print("DEBUG and test secret key:")
-            # print(f"Literal: {secret_key}")
-            # print(f"Hexadecimal: {secret_key.hex()}")
+            print(f"Literal: {secret_key}")
+            print(f"Hexadecimal: {secret_key.hex()}")
+            print("Base32 key to export:")
             print(f"Base32: {base64.b32encode(secret_key)}")
     else:
         secret = load_encrypted_key(args.k)
-        print(totp(secret))
+        print(totp(secret))            
 
 
 if __name__ == "__main__":
