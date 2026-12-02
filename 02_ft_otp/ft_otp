@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Tested with https://www.authgear.com/tools/totp-authenticator/
 import argparse
 import base64
 import getpass
@@ -229,9 +230,9 @@ def main():
         save_encrypted_key(secret_key)
         print(f"Key was successfully saved in {KEY_FILE}.")
         if DEBUG:
-            print("DEBUG secret key:")
-            print(f"Literal: {secret_key}")
-            print(f"Hexadecimal: {secret_key.hex()}")
+            print("DEBUG and test secret key:")
+            # print(f"Literal: {secret_key}")
+            # print(f"Hexadecimal: {secret_key.hex()}")
             print(f"Base32: {base64.b32encode(secret_key)}")
     else:
         secret = load_encrypted_key(args.k)
