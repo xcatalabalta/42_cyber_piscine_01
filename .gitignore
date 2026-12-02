@@ -30,3 +30,8 @@ venv/
 
 # keys
 *.key
+clave.*
+
+# Python cache
+__pycache__/
+*.pyc

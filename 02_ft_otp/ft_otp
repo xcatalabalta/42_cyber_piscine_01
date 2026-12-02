@@ -10,6 +10,7 @@ import sys
 from cryptography.fernet import Fernet, InvalidToken
 
 KEY_FILE = "ft_otp.key"
+MAX_KEY_FILE = 4096
 SALT_SIZE = 16
 KDF_ITERATIONS = 600_000
 
@@ -27,7 +28,8 @@ def die(msg: str):
 def read_and_validate_hex_key(source: str) -> bytes:
     """
     Check a path or a direct hex string and return the bytes if valid.
-    Limits the input to a maximum of 4096 bytes to avoid reading excessively large files.
+    Limits the input to a maximum of MAX_KEY_FILE to avoid reading
+    excessively large files.
     Arguments:
         source: A path to a file containing a hex key or a direct hex string.
     Returns:
@@ -38,8 +40,10 @@ def read_and_validate_hex_key(source: str) -> bytes:
     msg2 = "error: key must be a valid hexadecimal string."
     if os.path.isfile(source):
         try:
+            if os.path.getsize(source) > MAX_KEY_FILE:
+                die(f"{source} is too large (max {MAX_KEY_FILE} bytes).")
             with open(source, 'rb') as file:
-                raw_key = file.read(4096)
+                raw_key = file.read()
                 content = raw_key.decode('utf-8').strip()
         except (UnicodeDecodeError, PermissionError, OSError):
             die(f"error: {source} is not a valid file.")
@@ -88,7 +92,12 @@ def derive_key(passphrase: bytes, salt: bytes) -> bytes:
     Returns:
         The derived key as bytes.
     """
-    raw_key = hashlib.pbkdf2_hmac('sha256', passphrase, salt, KDF_ITERATIONS, dklen=32)
+    raw_key = hashlib.pbkdf2_hmac(
+        'sha256',
+        passphrase,
+        salt,
+        KDF_ITERATIONS,
+        dklen=32)
     return base64.urlsafe_b64encode(raw_key)
 
 
@@ -129,6 +138,7 @@ def load_encrypted_key(path: str) -> bytes:
     except InvalidToken:
         die("wrong passphrase or corrupted key file.")
 
+
 def parse_args():
     """
     Parse command-line arguments.
@@ -141,16 +151,17 @@ def parse_args():
         epilog="This program is part of the 42 Cybersecurity piscine.")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("-g", dest="g", metavar="HEX_KEY_FILE",
-                       help="save a hex key (>= 64 chars) encrypted in ft_otp.key")
+                       help=("save a hex key (>= 64 chars) "
+                             "encrypted in ft_otp.key"))
     group.add_argument("-k", dest="k", metavar="KEY_FILE",
-                       help="print a 6-digit one-time password from ft_otp.key")
+                       help=("print a 6-digit one-time password "
+                             "from ft_otp.key"))
     return parser.parse_args()
 
 
 def main():
     args = parse_args()
     if args.g is not None:
-        print("Saving key...")
         secret_key = read_and_validate_hex_key(args.g)
         save_encrypted_key(secret_key)
         print(f"Key was successfully saved in {KEY_FILE}.")
